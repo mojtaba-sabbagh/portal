@@ -21,9 +21,10 @@ pnpm db:migrate     # Migrate data from public/data YAML to database
 ### File Structure & Responsibilities
 
 - **`/app`** — Next.js App Router pages and API routes
-  - `/app/admin/*` — Protected admin panel (authentication required via cookies)
+  - `/app/admin/(protected)/*` — Admin panel, gated by the route-group server layout
+  - `/app/admin/login` — Password fallback for admin sign-in (public)
   - `/app/api/*` — RESTful backend APIs (news, banners, videos, contacts, auth, SSO)
-  - `/app/login` — Admin login page
+  - `/app/login` — Portal SSO login page (email + one-time code)
   - `/app/sso/authorize` — OAuth-like authorization flow entry point
 - **`/components`** — React components (Header, Navbar, News, Videos, etc.)
 - **`/lib`** — Utilities: `db.ts` (Prisma client), `mail.ts` (Nodemailer), `sso.ts` (token signing)
@@ -101,10 +102,19 @@ export async function PUT(req: NextRequest) {
 
 ### Admin Authentication
 
-- Protected by `/app/admin/middleware.ts` — redirects to `/login` if `adminName` cookie is missing
-- Login via `/api/auth/request-code` → `/api/auth/verify-code` flow
-- Sets `adminName` cookie on verification
-- **Future improvement**: Consider upgrading to session/token-based auth (NextAuth.js is available)
+- `app/admin/(protected)/layout.tsx` guards every admin page. It reads the
+  `portal_sso_session` cookie, requires the email to be on the admin allowlist
+  (`SSO_ADMIN_EMAILS`, falling back to `ADMIN_EMAIL` / `SMTP_FROM` / `SMTP_USER`),
+  and otherwise redirects to `/login?returnTo=/admin`.
+- Primary path: `/login` → `/api/auth/request-code` → `/api/auth/verify-code`.
+  A valid email outside the allowlist sees an access-denied screen, not a loop.
+- Fallback path: `/admin/login` → `/api/login` (ADMIN_USERNAME / ADMIN_PASSWORD).
+  It sets both the legacy `adminName` cookie and a portal session for `ADMIN_EMAIL`.
+- `lib/mail.ts` bounds every SMTP attempt (`SMTP_TIMEOUT_MS`) and falls back from
+  port 25 to 587 to the `SMTP_SSL_HOST` endpoint on 465. `pnpm smtp:test`
+  reproduces the exact send path outside the UI.
+- Note: `app/admin/middleware.ts` was inert (Next.js only loads root
+  `middleware.ts`); server-side enforcement now lives in the layout.
 
 ### Components & UI
 
@@ -158,7 +168,8 @@ All required `.env` variables documented in [README.md](README.md):
 - Dev server logs in terminal show API errors
 - Prisma Studio: `npx prisma studio` (opens browser UI for database)
 - Check browser DevTools network tab for API failures
-- Admin middleware issues → verify `adminName` cookie in DevTools
+- Admin access issues → check the `portal_sso_session` cookie and that the email is in `SSO_ADMIN_EMAILS`
+- Email sending issues → run `pnpm smtp:test` and read the server log line from `lib/mail.ts`
 
 ### Production Deployment
 - Docker setup provided: `Dockerfile` + `docker-compose.yml`
@@ -170,7 +181,7 @@ All required `.env` variables documented in [README.md](README.md):
 
 1. **Prisma Client not generated** — Run `npx prisma generate` if types are missing
 2. **Database not running** — Dev requires PostgreSQL; use Docker Compose: `docker-compose up -d postgres`
-3. **Admin auth issues** — Ensure `adminName` cookie is set after login
+3. **Admin auth issues** — Ensure a portal session exists and the email is allowlisted; the password route additionally sets `adminName`
 4. **pnpm vs npm** — Project requires `pnpm` (configured in package.json); don't use npm
 5. **Environment variables** — Copy `.env.example` to `.env.local` with actual values
 6. **Turkish/Farsi text** — App supports RTL; be mindful of text direction in UI

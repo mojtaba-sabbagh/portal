@@ -44,10 +44,9 @@ export default function TabbedContacts() {
         <table className="table-fixed w-full text-sm text-center border border-gray-300 rounded shadow-sm">
           <thead className="bg-blue-100 text-gray-800">
             <tr>
-              <th className="w-1/4 px-2 py-2">واحد</th>
-              <th className="w-1/4 px-2 py-2">نام کامل</th>
-              <th className="w-1/4 px-2 py-2">شماره داخلی</th>
-              <th className="w-1/4 px-2 py-2">شماره بیرونی</th>
+              <th className="w-1/3 px-2 py-2">واحد</th>
+              <th className="w-1/3 px-2 py-2">نام کامل</th>
+              <th className="w-1/3 px-2 py-2">شماره داخلی</th>
             </tr>
           </thead>
           <tbody>
@@ -59,7 +58,6 @@ export default function TabbedContacts() {
                 <td className="px-2 py-2">{row.unit}</td>
                 <td className="px-2 py-2">{row.name}</td>
                 <td className="px-2 py-2">{row.internal}</td>
-                <td className="px-2 py-2">{row.external}</td>
               </tr>
             ))}
           </tbody>

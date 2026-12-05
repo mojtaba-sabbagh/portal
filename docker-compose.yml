@@ -38,6 +38,13 @@ services:
       SMTP_FROM: ${SMTP_FROM:-it@tordilla.ir}
       SMTP_SSL_HOST: ${SMTP_SSL_HOST:-s310.bitcommand.com}
       SMTP_TLS_SERVERNAME: ${SMTP_TLS_SERVERNAME:-s310.bitcommand.com}
+      SMTP_TIMEOUT_MS: ${SMTP_TIMEOUT_MS:-10000}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-it@tordilla.ir}
+      SSO_ADMIN_EMAILS: ${SSO_ADMIN_EMAILS:-it@tordilla.ir}
+      # Generate with: openssl rand -base64 32
+      SSO_SECRET: ${SSO_SECRET:-}
+      SSO_ISSUER: ${SSO_ISSUER:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
     ports:
       - "3000:3000"
     depends_on:

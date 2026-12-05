@@ -4,6 +4,7 @@ import {
   createAuthorizationCode,
   getClient,
   isAllowedRedirect,
+  readCookieValue,
   readPortalSession,
 } from '@/lib/sso';
 
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ message: 'Invalid SSO client or redirect URI' }, { status: 400 });
   }
 
-  const session = readPortalSession(req.headers.get('cookie')?.match(new RegExp(`${PORTAL_SESSION_COOKIE}=([^;]+)`))?.[1]);
+  const session = readPortalSession(readCookieValue(req.headers.get('cookie'), PORTAL_SESSION_COOKIE));
   if (!session) {
     const loginUrl = new URL('/login', url.origin);
     loginUrl.searchParams.set('returnTo', `${url.pathname}${url.search}`);

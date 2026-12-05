@@ -1,9 +1,48 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useState } from 'react';
 
 type Step = 'email' | 'code';
+
+const REQUEST_TIMEOUT_MS = 40_000;
+
+type AuthResponse = {
+  success?: boolean;
+  email?: string;
+  emailSent?: boolean;
+  devCode?: string;
+  message?: string;
+};
+
+async function postJson(url: string, payload: unknown): Promise<{ ok: boolean; data: AuthResponse }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    // The route can answer with an HTML error page (proxy, crash), so never
+    // assume the body is JSON.
+    const text = await response.text();
+    let data: AuthResponse = {};
+    try {
+      data = text ? (JSON.parse(text) as AuthResponse) : {};
+    } catch {
+      data = {};
+    }
+
+    return { ok: response.ok, data };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export default function PortalLoginPage() {
   return (
@@ -32,6 +71,7 @@ function LoginForm() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
+  const [messageKind, setMessageKind] = useState<'info' | 'error'>('info');
   const [devCode, setDevCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,22 +81,38 @@ function LoginForm() {
     setMessage('');
     setDevCode('');
 
-    const response = await fetch('/api/auth/request-code', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-    const data = await response.json();
-    setIsSubmitting(false);
+    try {
+      const { ok, data } = await postJson('/api/auth/request-code', { email });
 
-    if (!response.ok) {
-      setMessage(data.message || 'ارسال کد ورود ناموفق بود');
-      return;
+      if (!ok) {
+        setMessageKind('error');
+        setMessage(data.message || 'ارسال کد ورود ناموفق بود');
+        return;
+      }
+
+      setStep('code');
+      setDevCode(data.devCode || '');
+
+      if (data.emailSent) {
+        setMessageKind('info');
+        setMessage('کد ورود برای ایمیل شما ارسال شد');
+      } else {
+        setMessageKind('info');
+        setMessage('ارسال ایمیل ممکن نشد؛ کد ورود در حالت توسعه نمایش داده شده است.');
+      }
+    } catch (error) {
+      setMessageKind('error');
+      const isTimeout = error instanceof DOMException && error.name === 'AbortError';
+      setMessage(
+        isTimeout
+          ? 'سرور در ارسال ایمیل پاسخ نداد. لطفاً دوباره تلاش کنید.'
+          : 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.',
+      );
+      console.error('[login] request-code failed:', error);
+    } finally {
+      // Always releases the button; this is what previously left it spinning.
+      setIsSubmitting(false);
     }
-
-    setStep('code');
-    setDevCode(data.devCode || '');
-    setMessage('کد ورود برای ایمیل شما ارسال شد');
   };
 
   const verifyCode = async (event: FormEvent) => {
@@ -64,20 +120,28 @@ function LoginForm() {
     setIsSubmitting(true);
     setMessage('');
 
-    const response = await fetch('/api/auth/verify-code', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
-    });
-    const data = await response.json();
-    setIsSubmitting(false);
+    try {
+      const { ok, data } = await postJson('/api/auth/verify-code', { code });
 
-    if (!response.ok) {
-      setMessage(data.message || 'کد ورود معتبر نیست');
-      return;
+      if (!ok) {
+        setMessageKind('error');
+        setMessage(data.message || 'کد ورود معتبر نیست');
+        return;
+      }
+
+      window.location.href = returnTo;
+    } catch (error) {
+      setMessageKind('error');
+      const isTimeout = error instanceof DOMException && error.name === 'AbortError';
+      setMessage(
+        isTimeout
+          ? 'سرور پاسخ نداد. لطفاً دوباره تلاش کنید.'
+          : 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.',
+      );
+      console.error('[login] verify-code failed:', error);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    window.location.href = returnTo;
   };
 
   return (
@@ -87,7 +151,15 @@ function LoginForm() {
         <p className="text-sm text-gray-600 mb-6">برای ورود به سامانه‌ها، ایمیل سازمانی خود را وارد کنید.</p>
 
         {message && (
-          <p className="mb-4 rounded border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800">{message}</p>
+          <p
+            className={`mb-4 rounded border px-3 py-2 text-sm ${
+              messageKind === 'error'
+                ? 'border-red-200 bg-red-50 text-red-800'
+                : 'border-blue-100 bg-blue-50 text-blue-800'
+            }`}
+          >
+            {message}
+          </p>
         )}
 
         {devCode && (
@@ -104,9 +176,11 @@ function LoginForm() {
                 className="w-full rounded border border-gray-300 px-4 py-2 text-left focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
                 type="email"
                 dir="ltr"
+                autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="name@example.com"
+                disabled={isSubmitting}
                 required
               />
             </label>
@@ -126,9 +200,11 @@ function LoginForm() {
                 className="w-full rounded border border-gray-300 px-4 py-2 text-center tracking-widest focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
                 type="text"
                 inputMode="numeric"
+                autoComplete="one-time-code"
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
                 placeholder="123456"
+                disabled={isSubmitting}
                 required
               />
             </label>
@@ -140,11 +216,26 @@ function LoginForm() {
               {isSubmitting ? 'در حال بررسی...' : 'ورود'}
             </button>
 
-            <button type="button" className="w-full text-sm text-blue-700 hover:underline" onClick={() => setStep('email')}>
+            <button
+              type="button"
+              className="w-full text-sm text-blue-700 hover:underline"
+              onClick={() => {
+                setStep('email');
+                setCode('');
+                setMessage('');
+                setDevCode('');
+              }}
+            >
               تغییر ایمیل
             </button>
           </form>
         )}
+
+        <div className="mt-6 border-t border-gray-200 pt-4 text-center">
+          <Link href="/admin/login" className="text-sm text-gray-600 hover:text-blue-700 hover:underline">
+            ورود مدیر با نام کاربری و رمز عبور
+          </Link>
+        </div>
       </section>
     </main>
   );

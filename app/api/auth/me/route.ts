@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { PORTAL_SESSION_COOKIE, readPortalSession } from '@/lib/sso';
+import { PORTAL_SESSION_COOKIE, readCookieValue, readPortalSession } from '@/lib/sso';
 
 export async function GET(req: Request) {
-  const session = readPortalSession(req.headers.get('cookie')?.match(new RegExp(`${PORTAL_SESSION_COOKIE}=([^;]+)`))?.[1]);
+  const session = readPortalSession(readCookieValue(req.headers.get('cookie'), PORTAL_SESSION_COOKIE));
 
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 401 });

@@ -35,6 +35,38 @@ export function getSessionMaxAgeSeconds() {
   return Number(process.env.SSO_SESSION_SECONDS || DEFAULT_SESSION_SECONDS);
 }
 
+/**
+ * Cookies are Secure by default in production. Set COOKIE_SECURE=false when the
+ * portal is reached over plain HTTP, otherwise the browser silently drops the
+ * session cookie and the login page loops back to itself.
+ */
+export function getCookieSecure() {
+  const override = process.env.COOKIE_SECURE;
+  if (override === 'true') return true;
+  if (override === 'false') return false;
+  return process.env.NODE_ENV === 'production';
+}
+
+export function getSessionCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: getCookieSecure(),
+    path: '/',
+    maxAge: getSessionMaxAgeSeconds(),
+  };
+}
+
+export function getChallengeCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: getCookieSecure(),
+    path: '/',
+    maxAge: DEFAULT_LOGIN_CHALLENGE_SECONDS,
+  };
+}
+
 export function getClients(): SsoClient[] {
   if (!process.env.SSO_CLIENTS) {
     return [
@@ -84,6 +116,26 @@ export function isAllowedEmail(email: string) {
 
 export function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
+}
+
+/** Reads a single cookie out of a raw `Cookie` header, percent-decoding it. */
+export function readCookieValue(cookieHeader: string | null | undefined, name: string) {
+  if (!cookieHeader) return undefined;
+
+  for (const part of cookieHeader.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator === -1) continue;
+    if (part.slice(0, separator).trim() !== name) continue;
+
+    const raw = part.slice(separator + 1).trim();
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  }
+
+  return undefined;
 }
 
 export function isValidEmail(email: string) {
@@ -212,8 +264,20 @@ function createSignature(body: string) {
   return crypto.createHmac('sha256', getSigningSecret()).update(body).digest('base64url');
 }
 
+let warnedAboutSigningSecret = false;
+
 function getSigningSecret() {
-  return process.env.SSO_SECRET || process.env.NEXTAUTH_SECRET || 'development-sso-secret-change-me';
+  const secret = process.env.SSO_SECRET || process.env.NEXTAUTH_SECRET;
+  if (secret) return secret;
+
+  if (process.env.NODE_ENV === 'production' && !warnedAboutSigningSecret) {
+    warnedAboutSigningSecret = true;
+    console.error(
+      '[sso] SSO_SECRET is not set. Session cookies are signed with the built-in development secret and can be forged. Set SSO_SECRET in production.',
+    );
+  }
+
+  return 'development-sso-secret-change-me';
 }
 
 function base64UrlEncode(value: string) {

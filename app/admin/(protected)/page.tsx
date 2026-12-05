@@ -5,16 +5,16 @@ import { useRouter } from 'next/navigation';
 
 export default function AdminPage() {
   const router = useRouter();
-  const [adminName, setAdminName] = useState<string | null>(null);
+  // The server layout in this route group already authenticated the session;
+  // this name is only used for the welcome line.
+  const [adminName, setAdminName] = useState('مدیر');
 
   useEffect(() => {
     const name = localStorage.getItem('adminName');
-    if (!name) {
-      router.push('/login');
-    } else {
+    if (name) {
       setAdminName(name);
     }
-  }, [router]);
+  }, []);
 
   const handleNavigation = (path: string) => {
     router.push(`/admin/${path}`);
@@ -27,8 +27,6 @@ export default function AdminPage() {
     contacts: 'تلفن‌ها',
     videos: 'ویدئوها',
   };
-
-  if (!adminName) return null;
 
   return (
     <main className="min-h-screen bg-gray-100 p-10">

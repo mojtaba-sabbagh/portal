@@ -22,9 +22,10 @@ export default function Header() {
       .catch(() => setPortalEmail(null));
   }, []);
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
+    // Clear the httpOnly cookies server-side; they cannot be removed from JS.
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
     localStorage.removeItem('adminName');
-    document.cookie = 'adminName=; Max-Age=0; path=/'; // remove cookie if used
     window.location.href = '/admin/login';
   };
 

@@ -6,7 +6,8 @@
     "start": "next start -p 3000",
     "db:setup": "tsx scripts/setup-db.ts",
     "db:migrate": "tsx scripts/migrate-yaml-to-db.ts",
-    "db:remove-contact-tab": "tsx scripts/remove-contact-tab.ts"
+    "db:remove-contact-tab": "tsx scripts/remove-contact-tab.ts",
+    "smtp:test": "tsx scripts/check-smtp.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
