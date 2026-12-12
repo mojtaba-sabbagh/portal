@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import Clock from '@/components/Clock';
 
 export default function Header() {
   const [adminName, setAdminName] = useState<string | null>(null);
@@ -65,8 +66,9 @@ export default function Header() {
           </Link>
         </div>
         
-        {/* Left: Language + Login/Logout */}
+        {/* Left: Clock + Language + Login/Logout */}
         <div className="flex items-center gap-4 text-sm">
+          <Clock className="hidden xl:flex" />
           {portalEmail ? (
             <>
               <button onClick={handlePortalLogout} className="text-red-600 hover:underline">
