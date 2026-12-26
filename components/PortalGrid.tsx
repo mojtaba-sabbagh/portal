@@ -19,6 +19,7 @@ export default function PortalGrid() {
     { href: 'http://desk.palizco.net/', text: 'سامانه پشتیبانی' },
     { href: buildSsoUrl('suggestion', `${portalUrl}/suggestion`), text: 'سامانه پیشنهادات' },
     { href: '/video', text: 'محتواهای آموزشی' },
+    { href: '/cameras', text: 'مدیریت دوربین‌ها' },
     { href: 'https://forms.tordilla.ir', text: 'سامانه فرم‌های سازمانی' },
   ];
 

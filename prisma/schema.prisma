@@ -51,7 +51,68 @@ model Video {
   src        String    @db.VarChar(500)
   orderIndex Int?      @default(0) @map("order_index")
   createdAt  DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt  DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  updatedAt  DateTime? @default(now()) @map("updated_at") @db.Timestamp(6)
 
   @@map("videos")
+}
+
+// ─── Cameras subsystem ───────────────────────────────────────────────────────
+
+enum CameraStatus {
+  On
+  Off
+  Unknown
+}
+
+model Camera {
+  id         Int          @id @default(autoincrement())
+  name       String       @db.VarChar(255)
+  ip         String?      @unique @db.VarChar(64)
+  mac        String?      @unique @db.VarChar(32)
+  status     CameraStatus @default(On)
+  deviceType String?      @map("device_type") @db.VarChar(120)
+  brand      String?      @db.VarChar(120)
+  megapixel  Float?
+  region     String?      @db.VarChar(120)
+  imagePath  String?      @map("image_path") @db.VarChar(500)
+  notes      String?      @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt  DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  nvrs       CameraNvr[]
+
+  @@map("cameras")
+}
+
+model Nvr {
+  id          Int         @id @default(autoincrement())
+  name        String      @unique @db.VarChar(120)
+  ip          String?     @db.VarChar(64)
+  description String?     @db.VarChar(500)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  cameras     CameraNvr[]
+
+  @@map("nvrs")
+}
+
+model CameraNvr {
+  id       Int    @id @default(autoincrement())
+  cameraId Int    @map("camera_id")
+  nvrId    Int    @map("nvr_id")
+  channel  Int?
+  camera   Camera @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  nvr      Nvr    @relation(fields: [nvrId], references: [id], onDelete: Cascade)
+
+  @@unique([cameraId, nvrId])
+  @@index([nvrId])
+  @@map("camera_nvrs")
+}
+
+model IpAddress {
+  id        Int      @id @default(autoincrement())
+  ip        String   @unique @db.VarChar(64)
+  note      String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@map("ip_addresses")
 }

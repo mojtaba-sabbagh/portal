@@ -76,6 +76,12 @@ export function getClients(): SsoClient[] {
         redirectUris: [`${getSsoIssuer()}/suggestion`],
         secret: 'change-me',
       },
+      {
+        id: 'cameras',
+        name: 'سامانه مدیریت دوربین‌ها',
+        redirectUris: [`${getSsoIssuer()}/cameras`],
+        secret: process.env.SSO_CLIENT_SECRET_CAMERAS || 'change-me',
+      },
     ];
   }
 
@@ -254,6 +260,40 @@ export function createUserToken(email: string, audience: string, tokenType: 'id'
 
 export function generateLoginCode() {
   return crypto.randomInt(100000, 999999).toString();
+}
+
+export type UserTokenPayload = {
+  iss?: string;
+  aud?: string;
+  sub?: string;
+  email?: string;
+  token_type?: 'id' | 'access';
+  iat?: number;
+  exp?: number;
+};
+
+/**
+ * Verifies a central-SSO JWT minted by /api/sso/token (HS256, same signing
+ * secret as the portal session). Used by subsystems that accept a Bearer
+ * access token instead of the portal cookie.
+ */
+export function verifyUserToken(token: string, expectedAudience?: string): UserTokenPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  const [header, body, signature] = parts;
+  const expected = crypto.createHmac('sha256', getSigningSecret()).update(`${header}.${body}`).digest('base64url');
+  if (!timingSafeEqual(signature, expected)) return null;
+
+  try {
+    const payload = JSON.parse(base64UrlDecode(body)) as UserTokenPayload;
+    if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!payload.email) return null;
+    if (expectedAudience && payload.aud !== expectedAudience) return null;
+    return payload;
+  } catch {
+    return null;
+  }
 }
 
 function hashLoginCode(code: string) {

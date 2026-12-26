@@ -21,6 +21,11 @@ services:
       - portal_network
 
   app:
+    # The deployment pipeline loads a prebuilt image as `portal-app`
+    # (deploy-portal.bat -> docker save / docker load). Without this line,
+    # `docker compose up -d` keeps using a locally built image and the loaded
+    # one is ignored - the container then silently runs an old build.
+    image: portal-app
     build:
       context: .
       dockerfile: Dockerfile
@@ -41,12 +46,16 @@ services:
       SMTP_TIMEOUT_MS: ${SMTP_TIMEOUT_MS:-10000}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-it@tordilla.ir}
       SSO_ADMIN_EMAILS: ${SSO_ADMIN_EMAILS:-it@tordilla.ir}
+      CAMERA_ALLOWED_EMAILS: ${CAMERA_ALLOWED_EMAILS:-}
+      SSO_CLIENT_SECRET_CAMERAS: ${SSO_CLIENT_SECRET_CAMERAS:-}
       # Generate with: openssl rand -base64 32
       SSO_SECRET: ${SSO_SECRET:-}
       SSO_ISSUER: ${SSO_ISSUER:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
     ports:
       - "3000:3000"
+    volumes:
+      - camera_uploads:/app/public/cameras
     depends_on:
       postgres:
         condition: service_healthy
@@ -56,6 +65,7 @@ services:
 
 volumes:
   postgres_data:
+  camera_uploads:
 
 networks:
   portal_network:

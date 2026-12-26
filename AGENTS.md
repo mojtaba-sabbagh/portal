@@ -186,6 +186,16 @@ All required `.env` variables documented in [README.md](README.md):
 5. **Environment variables** — Copy `.env.example` to `.env.local` with actual values
 6. **Turkish/Farsi text** — App supports RTL; be mindful of text direction in UI
 
+## Cameras Subsystem (`/cameras`)
+
+- **Models** — `Camera`, `Nvr`, `CameraNvr` (many-to-many with per-NVR `channel`), `IpAddress` (free-IP pool) and `CameraStatus` enum in `prisma/schema.prisma`; migration `20261216120000_add_cameras`.
+- **Auth** — `lib/camera-auth.ts`: page layout requires the `portal_sso_session` cookie (set by both internal password login and central email-code login). API routes accept either that cookie or a central SSO Bearer token (`Authorization: Bearer <access_token>` from `/api/sso/token` with audience `cameras`). The email must be in `CAMERA_ALLOWED_EMAILS` (falls back to the admin allowlist). Default SSO clients include a `cameras` client (`SSO_CLIENT_SECRET_CAMERAS`).
+- **APIs** — `/api/cameras` (list + global stats + create), `/api/cameras/[id]` (read/update/delete), `/api/cameras/free-ips`, `/api/cameras/import` (.xlsx upload), `/api/camera-images/[filename]` (serves uploaded images), `/api/ip-addresses` (pool read/add/remove), `/api/nvrs` (CRUD).
+- **Images** — saved as `public/cameras/<MAC-with-dashes>.<ext>`; DB stores `/api/camera-images/<filename>`. Runtime files in `public/` are served through the auth-checked API route, not Next static serving.
+- **Excel import** — `lib/xlsx-reader.ts` parses `.xlsx` without dependencies; `lib/camera-import.ts` maps the Camera-Book columns. All device rows are stored with their `Device type`; rows with `Device type = Camera` are cameras, while other rows (NVR, Router, ...) are related non-camera devices. `getCameraList` defaults to `deviceType = Camera`; pass `?deviceType=all` or a specific type to include others. CLI: `pnpm cameras:import [path.xlsx]` (defaults to `scripts/data/Camera-Book2.xlsx`); the same import is available from the UI.
+- **Printable report** — `app/cameras/report/page.tsx` renders a print-optimized (A4 landscape) report of cameras/devices with IP, MAC, status, NVR, channel, region, brand, megapixel and notes; it accepts the same query filters (`q`, `nvr`, `region`, `status`, `deviceType`) and is linked from the cameras toolbar («گزارش چاپی»).
+- **Setup** — after pulling: `npx prisma generate`, `npx prisma migrate deploy`, then `pnpm cameras:import`.
+
 ## External References
 
 - [Next.js Documentation](https://nextjs.org/docs)
